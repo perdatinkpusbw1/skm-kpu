@@ -25,10 +25,65 @@ const SKM = Object.freeze({
     'P11a','P11b','P12a','P12b','P16a','P16b','Saran','Persetujuan',
     'Mulai pengisian (perangkat)','Dikirim (perangkat)','Sidik isi SHA-256','Nama responden']
 });
-function doGet() {
+/** API lintas situs untuk GitHub Pages: POST + verifikasi tersimpan via JSONP read-only.
+ * JSONP hanya mengembalikan status/nomor bukti berdasarkan UUID acak, TANPA data pribadi.
+ * Formulir HtmlService yang telah ada tetap bisa dibuka langsung sebagai cadangan.
+ */
+function doGet(e) {
+  if (e && e.parameter && e.parameter.skm_api) return skmStatus_(e.parameter);
   return HtmlService.createHtmlOutput(SKM_HTML_)
     .setTitle('Survei Kepuasan Masyarakat · KPU Kabupaten Sumbawa')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+function skmStatus_(p) {
+  // Callback dinamis harus dibatasi secara ketat untuk mencegah script injection.
+  const cb = String(p.callback || '');
+  if (!/^__skm_callback_[A-Za-z0-9_]{6,48}$/.test(cb)) {
+    return ContentService.createTextOutput('/* Invalid callback */')
+      .setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
+  let result = {ok:false, protocol:1};
+  try {
+    if (p.skm_api === 'ping') {
+      getDataSystem_();
+      result = {ok:true, protocol:1, schemaVersion:3, surveyId:SKM.id};
+    } else if (p.skm_api === 'receipt') {
+      const id = String(p.submission_id || '').toLowerCase();
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) {
+        result = {ok:false, protocol:1};
+      } else {
+        const sh = getDataSystem_();
+        let receipt = '';
+        if (sh.getLastRow() > 1) {
+          const hit = sh.getRange(2,2,sh.getLastRow()-1,1)
+            .createTextFinder(id).matchEntireCell(true).findNext();
+          if (hit) receipt = String(sh.getRange(hit.getRow(),3).getValue());
+        }
+        result = {ok:true, protocol:1, saved:!!receipt, receipt:receipt};
+      }
+    }
+  } catch (err) {
+    console.error('SKM status check:', err && err.message ? err.message : String(err));
+    result = {ok:false, protocol:1};
+  }
+  return ContentService.createTextOutput(cb + '(' + JSON.stringify(result) + ');')
+    .setMimeType(ContentService.MimeType.JAVASCRIPT);
+}
+/** Kiriman dari GitHub Pages diterima dengan mode no-cors.
+ * Respons HTTP bersifat opaque; situs GitHub tidak mempercayai respons tersebut.
+ * Sukses hanya jika receipt ditemukan lewat skmStatus_ setelah append+flush.
+ */
+function doPost(e) {
+  let result;
+  try {
+    const text = e && e.parameter && e.parameter.payload;
+    if (typeof text !== 'string' || text.length < 30 || text.length > 16000) throw new Error('Kiriman tidak sesuai.');
+    result = submitSKM(JSON.parse(text));
+  } catch (err) {
+    result = {ok:false, message:'Format jawaban tidak sesuai.'};
+  }
+  return ContentService.createTextOutput(JSON.stringify(result))
+    .setMimeType(ContentService.MimeType.JSON);
 }
 function error_(message) { throw new Error(message); }
 function validChoice_(value, choices, label) {

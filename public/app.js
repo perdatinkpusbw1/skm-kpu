@@ -3,12 +3,7 @@
   const config = window.SKM_CONFIG;
   const core = window.SKMCore;
   const surveyData = window.SKMData;
-  // Gunakan halaman Google Apps Script sebagai formulir produksi. Ini memakai
-  // google.script.run untuk konfirmasi penyimpanan, bukan fetch lintas-domain.
-  if (config && typeof config.webAppUrl === "string" && config.webAppUrl.trim() && core.validEndpoint(config.webAppUrl.trim())) {
-    window.location.replace(config.webAppUrl.trim());
-    return;
-  }
+  // Seluruh kuesioner tampil di GitHub Pages; Apps Script hanya menerima jawaban.
   const $ = id => document.getElementById(id);
   const form = $("skm-form");
   const questionsHost = $("questions");
@@ -23,6 +18,7 @@
   let busy = false;
   const configReady = config && Array.isArray(config.services) && config.services.length > 0 && typeof config.institution === "string" && config.surveyId;
   const preview = !configReady || config.mode === "preview";
+  let storageReady = false;
   const configurationError = !configReady || !["live", "preview"].includes(config.mode) || (!preview && !core.validEndpoint(config.endpoint));
   const submitText = preview ? "Selesaikan simulasi" : "Kirim penilaian";
 
@@ -220,7 +216,7 @@
         else $("form-message").scrollIntoView({behavior:"auto",block:"center"});
         return false;
       }
-      if ($("suggestion").value.length > 1500) { message("Saran maksimal 1.500 karakter."); $("suggestion").focus(); return false; }
+      if ($("suggestion").value.length > 1000) { message("Saran maksimal 1.500 karakter."); $("suggestion").focus(); return false; }
     }
     return true;
   }
@@ -235,12 +231,12 @@
     const service = selectedService();
     const channel = selectedChannel();
     return {
-      schemaVersion: 2, surveyId: config.surveyId, submissionId,
+      schemaVersion: 3, surveyId: config.surveyId, submissionId,
       service: service.id, channel, serviceDate: data.get("serviceDate"), respondentName: $("respondentName").value.trim(),
       ageGroup: data.get("ageGroup"), gender: data.get("gender"), education: data.get("education"),
       occupation: data.get("occupation"), occupationOther: data.get("occupation") === "lainnya" ? $("occupationOther").value.trim() : "",
       disability: data.get("disability"), disabilityTypes: data.get("disability") === "ya" ? data.getAll("disabilityTypes") : [],
-      answers: surveyData.normalizeAnswers(service.mode,channel,getAnswers()), suggestion: data.get("suggestion").trim(), consent: $("consent").checked,
+      answers: Object.fromEntries(Object.entries(surveyData.normalizeAnswers(service.mode,channel,getAnswers())).filter(([,value])=>value!==null)), suggestion: data.get("suggestion").trim(), consent: $("consent").checked,
       website: data.get("website") || "", startedAt, clientSubmittedAt: new Date().toISOString()
     };
   }
@@ -289,7 +285,20 @@
     $("config-error").hidden = false;
     $("next").disabled = true;
     $("submit").disabled = true;
-  } else if (!preview) { $("mode-banner").hidden = true; }
+  } else if (!preview) {
+    $("mode-banner").hidden = false;
+    $("mode-banner").textContent = "Memeriksa sambungan penyimpanan Google Sheets…";
+    core.probeEndpoint(config.endpoint).then(result => {
+      if (!result || result.ok !== true || result.schemaVersion !== 3 || result.surveyId !== config.surveyId) throw new Error("Backend belum cocok.");
+      storageReady = true;
+      $("mode-banner").hidden = true;
+    }).catch(() => {
+      storageReady = false;
+      $("mode-banner").classList.add("config-warning");
+      $("mode-banner").hidden = false;
+      $("mode-banner").textContent = "Formulir dapat dilihat, tetapi pengiriman belum aktif. Perbarui Apps Script ke versi API GitHub lalu muat ulang halaman.";
+    });
+  }
   $("privacy-preview").hidden = !preview;
   $("submit").textContent = submitText;
   $("serviceDate").max = localToday() < config.periodEnd ? localToday() : config.periodEnd;
@@ -311,7 +320,7 @@
     if (step === 1 && questionPage > 0) { message(""); showQuestionPage(questionPage-1,true); }
     else showStep(Math.max(0,step-1),true);
   });
-  $("suggestion").addEventListener("input", () => { $("character-count").textContent = `${$("suggestion").value.length}/1500`; });
+  $("suggestion").addEventListener("input", () => { $("character-count").textContent = `${$("suggestion").value.length}/1000`; });
   form.addEventListener("submit", async event => {
     event.preventDefault();
     if (busy || configurationError) return;
@@ -320,10 +329,14 @@
     const answerError = core.validateAnswers(getAnswers(), activeQuestions);
     if (answerError) { message(answerError); return; }
     if (preview) { showSuccess(null); return; }
+    if (!storageReady) {
+      message("Penyimpanan belum aktif. Pengelola perlu memperbarui deployment Apps Script, lalu muat ulang formulir.");
+      return;
+    }
     message(""); $("retry-note").hidden = true;
     pendingPayload = pendingPayload || makePayload();
     setBusy(true);
-    try { const result = await core.sendSubmission(config.endpoint, pendingPayload); showSuccess(result); }
+    try { const result = await core.sendVerifiedSubmission(config.endpoint, pendingPayload); showSuccess(result); }
     catch (error) {
       if (!error.uncertain) pendingPayload = null;
       message(error.message || "Pengiriman belum terkonfirmasi. Silakan coba kembali.");
@@ -337,7 +350,7 @@
     $("occupation-other-field").hidden=true; $("disability-types-field").hidden=true; updateServiceHelp();
     $("retry-note").hidden = true; $("success-panel").hidden = true;
     form.hidden = false; document.querySelector(".stepper").hidden = false;
-    $("character-count").textContent = "0/1500";
+    $("character-count").textContent = "0/1000";
     $("copy-receipt").textContent = "Salin nomor";
     $("consent").disabled = false;
     document.querySelectorAll(".question").forEach(q => { q.classList.remove("is-invalid"); q.removeAttribute("aria-invalid"); });

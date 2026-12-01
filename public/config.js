@@ -1,4 +1,4 @@
-/* Identitas satuan kerja dan metode lima layanan non-PPID perlu dipastikan sebelum mode live. */
+/* Formulir tampil di GitHub Pages, Apps Script hanya bertugas menyimpan jawaban. */
 window.SKM_CONFIG = Object.freeze({
   institution: "KPU Kabupaten Sumbawa",
   institutionShort: "Survei Kepuasan Masyarakat",
@@ -7,10 +7,9 @@ window.SKM_CONFIG = Object.freeze({
   periodStart: "2026-10-01",
   periodEnd: "2026-12-31",
   timeZone: "Asia/Makassar",
-  mode: "preview",
-  endpoint: "",
-  // URL Web App Google untuk menerima dan menyimpan jawaban di Sheets; GitHub Pages mengalihkan ke sana.
-  webAppUrl: "https://script.google.com/macros/s/AKfycbyDzFH0vQxm1jcuKdl_gBP-6kGwEViwN7RiPtOtNPlt2KwWcoYqfrMH6e2Nu-thwiUN-g/exec",
+  mode: "live",
+  endpoint: "https://script.google.com/macros/s/AKfycbyDzFH0vQxm1jcuKdl_gBP-6kGwEViwN7RiPtOtNPlt2KwWcoYqfrMH6e2Nu-thwiUN-g/exec",
+  // Tidak ada pengalihan otomatis. Pengunjung mengisi formulir di alamat GitHub.
   // Keputusan implementasi: pasangan a/b dirata-ratakan hanya untuk kanal yang digunakan.
   // Template sumber hanya mempunyai kolom P1–P16; aturan pasangan belum dinyatakan eksplisit.
   hybridAggregation: "mean-relevant",
