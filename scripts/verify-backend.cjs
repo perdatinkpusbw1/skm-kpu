@@ -20,6 +20,8 @@ async function verify() {
   const body=(await response.text()).trim();
   console.log("Apps Script HTTP:",response.status);
   console.log("Apps Script response type:",response.headers.get("content-type"));
+  console.log("Apps Script final origin:",new URL(response.url).origin);
+  if(!body.startsWith(marker)) { const title=/<title[^>]*>([^<]*)<\/title>/i.exec(body); console.log("Apps Script HTML page title:",title?title[1]:"not provided"); console.log("Apps Script HTML markers:",["Sign in","Login","Authorization","Authorize","Google Accounts","Google Apps Script"].filter(x=>body.includes(x)).join(", ")||"none"); }
   if(!response.ok)throw new Error("Apps Script tidak merespons dengan HTTP 200.");
   const escaped=marker.replace(/[.*+?^\x24{}()|[\]\\]/g,"\\$&");
   const match=new RegExp("^"+escaped+"\\((.*)\\);?$","s").exec(body);
