@@ -9,8 +9,8 @@ window.SKM_CONFIG = Object.freeze({
   timeZone: "Asia/Makassar",
   mode: "preview",
   endpoint: "",
-  // Setelah Web App Google diuji, isi URL /exec di sini. Website GitHub akan membukanya langsung.
-  webAppUrl: "",
+  // URL Web App Google untuk menerima dan menyimpan jawaban di Sheets; GitHub Pages mengalihkan ke sana.
+  webAppUrl: "https://script.google.com/macros/s/AKfycbyDzFH0vQxm1jcuKdl_gBP-6kGwEViwN7RiPtOtNPlt2KwWcoYqfrMH6e2Nu-thwiUN-g/exec",
   // Keputusan implementasi: pasangan a/b dirata-ratakan hanya untuk kanal yang digunakan.
   // Template sumber hanya mempunyai kolom P1–P16; aturan pasangan belum dinyatakan eksplisit.
   hybridAggregation: "mean-relevant",

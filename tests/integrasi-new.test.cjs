@@ -20,6 +20,8 @@ test("GitHub Pages hanya dialihkan setelah Web App dikonfigurasi",()=>{
   const config=fs.readFileSync(path.join(__dirname,"../public/config.js"),"utf8");
   const app=fs.readFileSync(path.join(__dirname,"../public/app.js"),"utf8");
   assert.match(config,/mode:\s*"preview"/);
-  assert.match(config,/webAppUrl:\s*""/);
+  assert.match(config,/webAppUrl:\s*"https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec"/);
+  const core=require("../public/core.js");
+  assert.equal(core.validEndpoint("https://script.google.com/macros/s/AKfycbyDzFH0vQxm1jcuKdl_gBP-6kGwEViwN7RiPtOtNPlt2KwWcoYqfrMH6e2Nu-thwiUN-g/exec"),true);
   assert.match(app,/window\.location\.replace\(config\.webAppUrl\.trim\(\)\)/);
 });
