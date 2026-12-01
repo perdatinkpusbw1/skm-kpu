@@ -1,0 +1,21 @@
+name: Uji penyimpanan enam layanan SKM
+on:
+  push:
+    paths:
+      - '.github/workflows/live-six-test.yml'
+      - 'scripts/live-six-test.cjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  six-services-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Kirim dan verifikasi enam jawaban UJI SISTEM
+        run: node scripts/live-six-test.cjs
